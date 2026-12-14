@@ -436,19 +436,23 @@
     const b = $('#readCodes'); b.innerHTML = '<span class="spin"></span> Reading…'; b.disabled = true;
     try {
       lastCodes = await elm.readDtcs(); await refreshStatus();
-      const all = [...lastCodes.stored.map(c => [c, 'stored']), ...lastCodes.pending.filter(c => !lastCodes.stored.includes(c)).map(c => [c, 'pending']), ...lastCodes.permanent.map(c => [c, 'permanent'])];
+      showCodes();
+    } catch (e) { toast('Read failed: ' + e.message); }
+    b.textContent = 'Read codes'; b.disabled = false;
+  };
+  function showCodes() {
+      const all =[...lastCodes.stored.map(c => [c, 'stored']), ...lastCodes.pending.filter(c => !lastCodes.stored.includes(c)).map(c => [c, 'pending']), ...lastCodes.permanent.map(c => [c, 'permanent'])];
       let shopped = false;
       $('#dtcList').innerHTML = all.length ? all.map(([c, k]) => {
         const desc = OBD.dtcDescription(c), part = SHOP.partFor(c, desc); if (part) shopped = true;
         return `<div class="dtc"><div class="code">${c}</div><div class="grow"><div><span class="tag ${k}">${k}</span></div>
         <div style="margin:5px 0 4px">${esc(desc)}</div><div class="dlinks">${OBD.DTC_DB[c] ? `<a target="_blank" rel="noopener" href="codes/${c.toLowerCase()}.html">What it means ↗</a>` : ''}<a target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(c + ' ' + make() + ' causes fix')}">Search causes &amp; fixes ↗</a>${part ? `<a target="_blank" rel="noopener sponsored" href="${SHOP.partUrl(part, make())}">Shop ${esc(SHOP.partLabel(part))} ↗</a>` : ''}</div></div></div>`;
-      }).join('') + (shopped ? `<div class="small muted" style="padding:10px 2px 0">${SHOP.DISCLOSURE}</div>` : '')
+      }).join('') + (lastCodes.permanent.length ? '<div class="small muted" style="padding:10px 2px 0;line-height:1.5">No scan tool can clear a <b>permanent</b> code. The car erases it itself after the fix, once its own self-tests pass.</div>' : '')
+        + (shopped ? `<div class="small muted" style="padding:10px 2px 0">${SHOP.DISCLOSURE}</div>` : '')
         : '<div class="empty" style="color:var(--ok)">✓ No trouble codes stored or pending.</div>';
       renderCombined([...new Set(all.map(x => x[0]))]);
       badge(); log('sys', `Codes: stored ${lastCodes.stored.join(',') || 'none'} · pending ${lastCodes.pending.join(',') || 'none'} · permanent ${lastCodes.permanent.join(',') || 'none'}`);
-    } catch (e) { toast('Read failed: ' + e.message); }
-    b.textContent = 'Read codes'; b.disabled = false;
-  };
+  }
   // ---------- combined analysis: several codes often share one root cause ----------
   const has = (codes, re) => codes.filter(c => re.test(c));
   const COMBOS = [
@@ -491,10 +495,32 @@
 
   $('#clearCodes').onclick = async () => {
     if (!need()) return;
-    const ok = await confirmSheet('Clear trouble codes?', 'This turns off the check engine light and erases stored codes and freeze-frame data. It also <b>resets emissions readiness monitors</b>, so the car may fail an inspection until you’ve driven it enough to re-run them (often 50–100 miles of mixed driving).<br><br>Best done with the <b>ignition ON, engine OFF</b>. Clearing doesn’t fix the underlying problem.', 'Clear codes', true);
+    const ok = await confirmSheet('Clear trouble codes?', 'This turns off the check engine light and erases stored codes and freeze-frame data. It also <b>resets emissions readiness monitors</b>, so the car may fail an inspection until you’ve driven it enough to re-run them (often 50–100 miles of mixed driving).<br><br>Do it with the <b>ignition ON, engine OFF</b>. Push-button start: keep your foot off the brake and press START twice. Clearing doesn’t fix the underlying problem.', 'Clear codes', true);
     if (!ok) return;
-    try { const r = await elm.clearDtcs(); toast(r ? 'Codes cleared' : 'ECU did not confirm. Try with engine off'); lastCodes = null; lastFF = null; renderCombined([]); $('#dtcList').innerHTML = '<div class="empty">Cleared. Read again to confirm.</div>'; await refreshStatus(); }
+    const b = $('#clearCodes'), label = b.textContent; b.innerHTML = '<span class="spin"></span> Clearing…'; b.disabled = true;
+    try {
+      const r = await elm.clearDtcsInfo();
+      lastFF = null;
+      // Never trust the reply alone: read the codes back and report what is really there.
+      let after = null; try { after = await elm.readDtcs(); } catch (e) { }
+      await refreshStatus();
+      if (after) { lastCodes = after; showCodes(); }
+      const left = after ? [...new Set([...after.stored, ...after.pending])] : null;
+      if (left && !left.length) toast('Codes cleared');
+      else if (!left && r.ok) { lastCodes = null; renderCombined([]); $('#dtcList').innerHTML = '<div class="empty">Cleared. Read again to confirm.</div>'; badge(); toast('Codes cleared'); }
+      else if (r.ok) sheet(`<h3>Codes came back</h3><p class="muted" style="line-height:1.5">The car accepted the clear. ${left.length === 1 ? 'One code' : left.length + ' codes'} returned right away: <b>${esc(left.join(', '))}</b>.</p><p class="muted" style="line-height:1.5">That means the fault is still there. Fix it first, then clear again.</p><div class="row" style="margin-top:16px"><button class="grow primary" id="clrOk">OK</button></div>`, el => el.querySelector('#clrOk').onclick = closeSheet);
+      else sheet(`<h3>Codes not cleared</h3><p class="muted" style="line-height:1.5">${esc(r.reason)}</p>
+        <ol class="muted" style="line-height:1.6;padding-left:20px;margin:10px 0">
+          <li>Turn the engine off.</li>
+          <li>Turn the ignition ON without starting the engine. Push-button start: keep your foot off the brake and press START twice.</li>
+          <li>Wait for the dash lights to come on.</li>
+          <li>Reconnect if the adapter dropped, then tap Clear codes again.</li>
+        </ol>
+        ${r.raw ? `<p class="small muted">Car replied: <span style="font-family:monospace">${esc(r.raw)}</span></p>` : ''}
+        <div class="row" style="margin-top:16px"><button class="grow primary" id="clrOk">OK</button></div>`, el => el.querySelector('#clrOk').onclick = closeSheet);
+    }
     catch (e) { toast('Clear failed: ' + e.message); }
+    b.textContent = label; b.disabled = false;
   };
   const FF_PIDS = ['04', '05', '06', '07', '08', '09', '0B', '0C', '0D', '0E', '0F', '11'];
   $('#ffCard').addEventListener('click', async e => {

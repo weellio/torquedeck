@@ -157,6 +157,33 @@
     return out;
   }
 
+  /* Decode a mode 04 (clear codes) reply → { ok, nrc, reason, raw }.
+     ok: at least one ECU answered 44. nrc: the refusal code from "7F 04 xx", if any. */
+  const CLEAR_NRC = {
+    '11': 'This car does not accept the clear command from a generic adapter.',
+    '12': 'This car does not accept the clear command from a generic adapter.',
+    '22': 'The car refused because the conditions are not right. This usually means the engine is running.',
+    '31': 'The car rejected the request.',
+    '33': 'The car refused: this module needs security access.',
+    '78': 'The car was still working on it when the adapter stopped waiting.'
+  };
+  function decodeClear(raw) {
+    const f = parseFrames(raw);
+    const shown = String(raw).replace(/>/g, '').split(/[\r\n]+/).map(l => l.trim()).filter(Boolean).join(' · ');
+    let ok = false, nrc = null;
+    // Own line scan: with headers on, an 11-bit CAN line has an odd digit count and parseFrames skips it.
+    const lines = String(raw).toUpperCase().replace(/>/g, '').split(/[\r\n]+/).map(l => l.replace(/\s+/g, '')).filter(l => /^[0-9A-F]+$/.test(l));
+    for (const m of lines) {
+      if (/^(?:[0-9A-F]{3}0[1-7]|[0-9A-F]{8}0[1-7])?44/.test(m)) ok = true;
+      const n = m.match(/7F04([0-9A-F]{2})/);
+      if (n && (n[1] !== '78' || !nrc)) nrc = n[1];
+    }
+    let reason = '';
+    if (!ok) reason = nrc ? (CLEAR_NRC[nrc] || 'The car refused the request (code ' + nrc + ').')
+      : f.errors.length ? 'The car did not answer the clear command.' : 'The car sent a reply this app did not understand.';
+    return { ok, nrc: ok ? null : nrc, reason, raw: shown };
+  }
+
   /* Decode Mode 01 PID reply → number or null. */
   function decodePid(pid, raw) {
     const def = PIDS[pid]; if (!def) return null;
@@ -464,7 +491,7 @@
       const s = this.state();
       const map = {
         '0100': '4100BF3FB813', '0120': '4120A007B015', '0140': '4140FED08514',
-        '0101': '4101' + h(0x80 | this.dtcs.length) + '076504',
+        '0101': '4101' + h((this.dtcs.length ? 0x80 : 0) | this.dtcs.length) + '076504',
         '0104': '4104' + h(s.load * 2.55), '0105': '4105' + h(s.coolant + 40),
         '0106': '4106' + h(128 + (Math.random() - .5) * 10), '0107': '4107' + h(132),
         '0108': '4108' + h(128 + (Math.random() - .5) * 10), '0109': '4109' + h(124),
@@ -549,7 +576,17 @@
       const permanent = decodeDtcs('0A', await this.send('0A', 8000).catch(() => ''), this.isCan);
       return { stored, pending, permanent };
     }
-    async clearDtcs() { const r = await this.send('04', 10000); return /44/.test(r.replace(/\s/g, '')); }
+    async clearDtcs() { return (await this.clearDtcsInfo()).ok; }
+    /* Clear with a long adapter wait: many ECUs take over a second to answer mode 04,
+       and the normal 400 ms wait then reports NO DATA even though the clear worked. */
+    async clearDtcsInfo() {
+      await this.send('ATSTFF').catch(() => { });
+      let r = '', err = null;
+      try { r = await this.send('04', 12000); } catch (e) { err = e; }
+      await this.send('ATST64').catch(() => { });
+      if (err) throw err;
+      return decodeClear(r);
+    }
     async status() { return decodeStatus(await this.send('0101')); }
     async info() {
       const vin = decodeInfo('02', await this.send('0902', 8000).catch(() => ''));
@@ -571,6 +608,6 @@
     }
   }
 
-  const API = { decodeVin, SerialTransport, PIDS, EXTRA, DTC_DB, COMMANDS, PROTOCOLS, BLE_SERVICES, dtcDescription, parseFrames, decodePid, decodeSupported, decodeDtcs, decodeInfo, decodeStatus, dtcFromBytes, BleTransport, SimTransport, Elm327 };
+  const API = { decodeVin, SerialTransport, PIDS, EXTRA, DTC_DB, COMMANDS, PROTOCOLS, BLE_SERVICES, dtcDescription, parseFrames, decodePid, decodeSupported, decodeDtcs, decodeClear, decodeInfo, decodeStatus, dtcFromBytes, BleTransport, SimTransport, Elm327 };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.OBD = API;
 })(typeof window !== 'undefined' ? window : globalThis);
