@@ -1,7 +1,7 @@
 /* app.js — Torque Deck UI */
 (() => {
   'use strict';
-  const BUILD = 24; // deploy.py sets this to the sw.js cache number on every deploy
+  const BUILD = 25; // deploy.py sets this to the sw.js cache number on every deploy
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const { PIDS, EXTRA } = OBD;
 

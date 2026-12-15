@@ -1,7 +1,7 @@
 // Offline cache for the APP SHELL ONLY. Map tiles, routing and other cross-origin
 // requests pass straight through — the service worker must never intercept them,
 // or MapLibre's tiles/styles/fonts can fail.
-const CACHE = 'torque-deck-v24';
+const CACHE = 'torque-deck-v25';
 // The app's own scripts carry ?v=N (same N as index.html) so a stale CDN copy is never used.
 const V = CACHE.split('-v')[1];
 const SHELL = ['./', './index.html', ...['app.js', 'obd.js', 'mods.js', 'shop.js'].map(f => './' + f + '?v=' + V), './maplibre-gl.js', './maplibre-gl.css', './manifest.json', './icon-192.png', './icon-512.png'];

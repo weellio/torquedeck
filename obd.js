@@ -117,6 +117,7 @@
     P2135: 'Throttle/pedal position sensor A/B correlation', P2138: 'Pedal position sensor D/E correlation',
     P2187: 'System too lean at idle (Bank 1)', P2188: 'System too rich at idle (Bank 1)', P2195: 'O2 sensor signal stuck lean (B1S1)',
     P2196: 'O2 sensor signal stuck rich (B1S1)', P2270: 'O2 sensor signal stuck lean (B1S2)', P2271: 'O2 sensor signal stuck rich (B1S2)',
+    P2421: 'EVAP vent valve stuck open', P2422: 'EVAP vent valve stuck closed',
     P2646: 'Rocker arm actuator A (VTEC) performance / stuck off', P2647: 'Rocker arm actuator A (VTEC) stuck on',
     U0001: 'High-speed CAN communication bus', U0073: 'Control module communication bus off', U0100: 'Lost communication with ECM/PCM',
     U0101: 'Lost communication with TCM', U0121: 'Lost communication with ABS module', U0140: 'Lost communication with body control module',
