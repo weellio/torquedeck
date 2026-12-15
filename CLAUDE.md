@@ -80,6 +80,11 @@ FTPS (creds in `.env`, which is gitignored). `python deploy.py --list` is read-o
 dir IS the web root; never cwd to `torquedeck_FTP_ROOT`. Hostinger presents a `*.hstgr.io`
 cert, so deploy.py verifies the chain and that cert name instead of the hostname.
 Then hard-refresh on the phone.
+- One number N per deploy, set by deploy.py in three places: `torque-deck-vN` in sw.js, `const BUILD = N` in
+  app.js, and `?v=N` on the four script tags in index.html. The app shows it in the Help title and under
+  Car → Adapter ("App version"). Never run a deploy that skips the bump.
+- Why `?v=N`: Hostinger's CDN once served a five-week-old app.js from the plain URL. To check the live site,
+  curl `app.js?v=N`, never plain `app.js`. `.htaccess` also sends `Cache-Control: no-cache` for html/js/css/json.
 
 ## My mods + command list
 - `td.mods` in localStorage: {id, name, veh, type coding|part|tune|setting, note, apply[], revert[], read[],

@@ -9,6 +9,10 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
   Header always set X-Content-Type-Options "nosniff"
   Header always set X-Frame-Options "SAMEORIGIN"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  # always revalidate the app files, so a deploy reaches phones at once (ETag keeps it cheap)
+  <FilesMatch "\.(html|js|css|json)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
   <FilesMatch "sw\.js$">
     Header set Cache-Control "no-cache, max-age=0"
   </FilesMatch>

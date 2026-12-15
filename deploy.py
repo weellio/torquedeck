@@ -55,6 +55,20 @@ def bump_cache():
     m = re.search(r"torque-deck-v(\d+)", s)
     new = f"torque-deck-v{int(m.group(1)) + 1}"
     open(p, 'w', encoding='utf-8', newline='\n').write(s.replace(m.group(0), new))
+    # the app shows this number (Help title, Car > Adapter) so a phone can confirm it updated
+    a = os.path.join(HERE, 'app.js')
+    js = open(a, encoding='utf-8').read()
+    js2, n = re.subn(r"const BUILD = \d+;", f"const BUILD = {int(m.group(1)) + 1};", js, count=1)
+    if n != 1:
+        raise SystemExit('app.js: "const BUILD = N;" not found')
+    open(a, 'w', encoding='utf-8', newline='\n').write(js2)
+    # script tags carry ?v=N: the host's CDN keeps plain .js URLs for a long time
+    h = os.path.join(HERE, 'index.html')
+    html = open(h, encoding='utf-8').read()
+    html2, n = re.subn(r"((?:app|obd|mods|shop)\.js)\?v=\d+", rf"\1?v={int(m.group(1)) + 1}", html)
+    if n != 4:
+        raise SystemExit('index.html: expected 4 script tags with ?v=N, found %d' % n)
+    open(h, 'w', encoding='utf-8', newline='\n').write(html2)
     return new
 
 

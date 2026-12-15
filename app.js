@@ -1,6 +1,7 @@
 /* app.js — Torque Deck UI */
 (() => {
   'use strict';
+  const BUILD = 24; // deploy.py sets this to the sw.js cache number on every deploy
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const { PIDS, EXTRA } = OBD;
 
@@ -597,7 +598,8 @@
   function renderAdapter() {
     const L = S.lastConn, kindName = { ble: 'Bluetooth LE', serial: 'Classic Bluetooth / USB' };
     $('#adInfo').innerHTML = (!elm || !connected ? '<dt>Status</dt><dd>Not connected</dd>' : `<dt>Device</dt><dd>${esc(transport.name)}</dd><dt>Chip</dt><dd>${esc(elm.version)}</dd><dt>Protocol</dt><dd>${esc(elm.protocol)}</dd><dt>Supported PIDs</dt><dd>${elm.supported.size}</dd>`)
-      + (L ? `<dt>Remembered</dt><dd>${esc(L.name)} · ${kindName[L.kind] || L.kind}</dd>` : '');
+      + (L ? `<dt>Remembered</dt><dd>${esc(L.name)} · ${kindName[L.kind] || L.kind}</dd>` : '')
+      + `<dt>App version</dt><dd>v${BUILD}</dd>`;
     const b = $('#adBtns'); if (!b) return;
     b.innerHTML = `${L && !connected ? '<button class="primary grow" id="adRe">Reconnect</button>' : ''}<button class="grow" id="adShop">Get an adapter</button>${L ? '<button class="ghost grow" id="adForget">Forget adapter</button>' : ''}`;
     const re = $('#adRe'); if (re) re.onclick = () => reconnect(true);
@@ -1808,11 +1810,11 @@
 
   // ---------- HELP & CREDITS ----------
   function helpSheet() {
-    sheet(`<h3>Help &amp; quick start</h3>
+    sheet(`<h3>Help &amp; quick start <span class="small muted" style="font-weight:400">· v${BUILD}</span></h3>
       <div class="hsec"><b>1 · Connect</b><p>Plug the adapter in and turn the ignition on, then tap <b>Connect</b>. Bluetooth LE adapters connect directly; cheap Classic adapters pair in your phone's Bluetooth settings first (PIN 1234 or 0000). No adapter? Tap <b>Try demo car</b> to explore everything, or see which adapters work under <b>Mods → Scanners</b>.</p></div>
       <div class="hsec"><b>Staying connected</b><p>Torque Deck remembers your adapter. Classic Bluetooth and USB adapters reconnect on their own when you come back to the app. Bluetooth LE adapters reconnect with one tap on <b>Reconnect</b>; the list shows only your adapter. Turn this off under Car → Settings → Auto-reconnect.</p></div>
       <div class="hsec"><b>2 · Dashboard</b><p>Live gauge, speed and tiles. Tap any tile to change the sensor. Tiles turn amber/red and buzz on problems like overheating or bad battery voltage.</p></div>
-      <div class="hsec"><b>3 · Codes</b><p>Read stored, pending and permanent trouble codes with descriptions and freeze-frame data. "Look at them together" searches multiple codes as a set, since several at once often share one cause. Clear turns off the light (with a warning first).</p></div>
+      <div class="hsec"><b>3 · Codes</b><p>Read stored, pending and permanent trouble codes with descriptions and freeze-frame data. "Look at them together" searches multiple codes as a set, since several at once often share one cause. Clear turns off the light (with a warning first). Clear with the ignition on and the engine off; the app reads the codes back and tells you if the car refused.</p></div>
       <div class="hsec"><b>4 · Graph &amp; logging</b><p>Plot up to 3 sensors; record a drive and export a CSV.</p></div>
       <div class="hsec"><b>5 · Driving mode</b><p>Full-screen board for a phone mount — add/move/resize tiles, pick a theme, night mode. Switch to <b>Map</b> for a tilt/rotate map with your dials floating on top. <b>H↑</b> is the follow-the-car view. <b>Directions</b> draws a route; add a free TomTom key for live traffic.</p></div>
       <div class="hsec"><b>6 · Mods, My mods &amp; My codes</b><p><b>My mods</b> (Mods tab) saves your own changes: apply or undo them, record a test each way, and compare stock against modded. Mods also lists popular vehicles and accessories with in-app checks. The Terminal (at your own discretion) sends raw commands; save ones you've verified under <b>My codes</b>.</p></div>
